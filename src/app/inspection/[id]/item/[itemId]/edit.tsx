@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getErrorMessage, isUploadedPath } from '@/api/client';
@@ -51,7 +51,11 @@ export default function EditInspectionItemScreen() {
       });
       router.back();
     } catch (err) {
-      Alert.alert('Não foi possível salvar as alterações', getErrorMessage(err));
+      if (Platform.OS === 'web') {
+        window.alert(`Não foi possível salvar as alterações\n\n${getErrorMessage(err)}`);
+      } else {
+        Alert.alert('Não foi possível salvar as alterações', getErrorMessage(err));
+      }
     } finally {
       setSubmitting(false);
     }

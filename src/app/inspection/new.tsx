@@ -44,7 +44,11 @@ export default function NewInspectionScreen() {
       const inspection = await createInspection(form);
       router.replace(`/inspection/${inspection.id}`);
     } catch (err) {
-      Alert.alert('Não foi possível iniciar a inspeção', getErrorMessage(err));
+      if (Platform.OS === 'web') {
+        window.alert(`Não foi possível iniciar a inspeção\n\n${getErrorMessage(err)}`);
+      } else {
+        Alert.alert('Não foi possível iniciar a inspeção', getErrorMessage(err));
+      }
     } finally {
       setSubmitting(false);
     }

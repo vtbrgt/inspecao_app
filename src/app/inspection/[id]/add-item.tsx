@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getErrorMessage } from '@/api/client';
@@ -21,7 +21,11 @@ export default function AddInspectionItemScreen() {
       await addInspectionItem(id, { ...values, imagens });
       router.back();
     } catch (err) {
-      Alert.alert('Não foi possível salvar o item', getErrorMessage(err));
+      if (Platform.OS === 'web') {
+        window.alert(`Não foi possível salvar o item\n\n${getErrorMessage(err)}`);
+      } else {
+        Alert.alert('Não foi possível salvar o item', getErrorMessage(err));
+      }
     } finally {
       setSubmitting(false);
     }

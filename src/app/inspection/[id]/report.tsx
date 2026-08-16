@@ -4,7 +4,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
@@ -46,22 +46,44 @@ export default function InspectionReportScreen() {
     }, [load])
   );
 
+  function downloadFileWeb(content: string, fileName: string, mimeType: string) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   async function handleExportPdf() {
     if (!html || !inspection) return;
     setExporting('pdf');
     try {
-      const { uri } = await Print.printToFileAsync({ html, base64: false });
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          dialogTitle: `Relatório — ${inspection.empresa}`,
-        });
+      if (Platform.OS === 'web') {
+        // Na Web, o expo-print gera a impressão nativa do navegador ou salvamento em PDF
+        await Print.printAsync({ html });
       } else {
-        Alert.alert('PDF gerado', `O arquivo foi salvo em:\n${uri}`);
+        const { uri } = await Print.printToFileAsync({ html, base64: false });
+        const isAvailable = await Sharing.isAvailableAsync();
+        if (isAvailable) {
+          await Sharing.shareAsync(uri, {
+            mimeType: 'application/pdf',
+            dialogTitle: `Relatório — ${inspection.empresa}`,
+          });
+        } else {
+          Alert.alert('PDF gerado', `O arquivo foi salvo em:\n${uri}`);
+        }
       }
     } catch (err) {
-      Alert.alert('Não foi possível gerar o PDF', getErrorMessage(err));
+      const message = getErrorMessage(err);
+      if (Platform.OS === 'web') {
+        window.alert(`Não foi possível gerar o PDF\n\n${message}`);
+      } else {
+        Alert.alert('Não foi possível gerar o PDF', message);
+      }
     } finally {
       setExporting(null);
     }
@@ -71,24 +93,35 @@ export default function InspectionReportScreen() {
     if (!html || !inspection) return;
     setExporting('html');
     try {
-      const dir = new Directory(Paths.cache, 'relatorios');
-      if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
-      const file = new File(dir, `relatorio-${inspection.id}.html`);
-      if (file.exists) file.delete();
-      file.create();
-      file.write(html);
+      const fileName = `relatorio-${inspection.id}.html`;
 
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable) {
-        await Sharing.shareAsync(file.uri, {
-          mimeType: 'text/html',
-          dialogTitle: `Relatório — ${inspection.empresa}`,
-        });
+      if (Platform.OS === 'web') {
+        downloadFileWeb(html, fileName, 'text/html');
       } else {
-        Alert.alert('HTML gerado', `O arquivo foi salvo em:\n${file.uri}`);
+        const dir = new Directory(Paths.cache, 'relatorios');
+        if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+        const file = new File(dir, fileName);
+        if (file.exists) file.delete();
+        file.create();
+        file.write(html);
+
+        const isAvailable = await Sharing.isAvailableAsync();
+        if (isAvailable) {
+          await Sharing.shareAsync(file.uri, {
+            mimeType: 'text/html',
+            dialogTitle: `Relatório — ${inspection.empresa}`,
+          });
+        } else {
+          Alert.alert('HTML gerado', `O arquivo foi salvo em:\n${file.uri}`);
+        }
       }
     } catch (err) {
-      Alert.alert('Não foi possível exportar o HTML', getErrorMessage(err));
+      const message = getErrorMessage(err);
+      if (Platform.OS === 'web') {
+        window.alert(`Não foi possível exportar o HTML\n\n${message}`);
+      } else {
+        Alert.alert('Não foi possível exportar o HTML', message);
+      }
     } finally {
       setExporting(null);
     }
@@ -114,7 +147,15 @@ export default function InspectionReportScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
       <View style={styles.webviewWrapper}>
-        <WebView originWhitelist={['*']} source={{ html }} style={styles.webview} />
+        {Platform.OS === 'web' ? (
+          <iframe
+            srcDoc={html}
+            style={{ width: '100%', height: '100%', border: 'none' }}
+            title="Relatório de Inspeção"
+          />
+        ) : (
+          <WebView originWhitelist={['*']} source={{ html }} style={styles.webview} />
+        )}
       </View>
 
       <View style={styles.footer}>

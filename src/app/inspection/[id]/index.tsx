@@ -1,6 +1,6 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getErrorMessage } from '@/api/client';
@@ -38,48 +38,80 @@ export default function InspectionDetailScreen() {
     }, [load])
   );
 
+  async function performDeleteItem(itemId: string) {
+    if (!id) return;
+    try {
+      await deleteInspectionItem(id, itemId);
+      load();
+    } catch (err) {
+      const message = getErrorMessage(err);
+      if (Platform.OS === 'web') {
+        window.alert(`Não foi possível remover o item\n\n${message}`);
+      } else {
+        Alert.alert('Não foi possível remover o item', message);
+      }
+    }
+  }
+
   function handleDeleteItem(itemId: string) {
     if (!id) return;
-    Alert.alert('Remover item', 'Deseja remover este item da inspeção?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Remover',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteInspectionItem(id, itemId);
-            load();
-          } catch (err) {
-            Alert.alert('Não foi possível remover o item', getErrorMessage(err));
-          }
+    const title = 'Remover item';
+    const message = 'Deseja remover este item da inspeção?';
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(`${title}\n\n${message}`);
+      if (confirmed) {
+        performDeleteItem(itemId);
+      }
+    } else {
+      Alert.alert(title, message, [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Remover',
+          style: 'destructive',
+          onPress: () => performDeleteItem(itemId),
         },
-      },
-    ]);
+      ]);
+    }
+  }
+
+  async function performFinalize() {
+    if (!inspection) return;
+    setFinalizing(true);
+    try {
+      await finalizeInspection(inspection.id);
+      router.replace(`/inspection/${inspection.id}/report`);
+    } catch (err) {
+      const message = getErrorMessage(err);
+      if (Platform.OS === 'web') {
+        window.alert(`Não foi possível finalizar\n\n${message}`);
+      } else {
+        Alert.alert('Não foi possível finalizar', message);
+      }
+    } finally {
+      setFinalizing(false);
+    }
   }
 
   function handleFinalize() {
     if (!inspection) return;
-    Alert.alert(
-      'Finalizar inspeção',
-      'Depois de finalizada, a inspeção não poderá mais ser editada. Deseja continuar?',
-      [
+    const title = 'Finalizar inspeção';
+    const message = 'Depois de finalizada, a inspeção não poderá mais ser editada. Deseja continuar?';
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(`${title}\n\n${message}`);
+      if (confirmed) {
+        performFinalize();
+      }
+    } else {
+      Alert.alert(title, message, [
         { text: 'Cancelar', style: 'cancel' },
         {
           text: 'Finalizar',
-          onPress: async () => {
-            setFinalizing(true);
-            try {
-              await finalizeInspection(inspection.id);
-              router.replace(`/inspection/${inspection.id}/report`);
-            } catch (err) {
-              Alert.alert('Não foi possível finalizar', getErrorMessage(err));
-            } finally {
-              setFinalizing(false);
-            }
-          },
+          onPress: performFinalize,
         },
-      ]
-    );
+      ]);
+    }
   }
 
   if (loading) {

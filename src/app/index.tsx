@@ -43,26 +43,39 @@ export default function HomeScreen() {
     }
   }
 
+  async function performDelete(id: string) {
+    try {
+      await deleteInspection(id);
+      load();
+    } catch (err) {
+      const message = getErrorMessage(err);
+      if (Platform.OS === 'web') {
+        window.alert(`Não foi possível excluir\n\n${message}`);
+      } else {
+        Alert.alert('Não foi possível excluir', message);
+      }
+    }
+  }
+
   function handleDelete(inspection: Inspection) {
-    Alert.alert(
-      'Excluir inspeção',
-      `Tem certeza que deseja excluir a inspeção de "${inspection.empresa}"? Essa ação não pode ser desfeita.`,
-      [
+    const title = 'Excluir inspeção';
+    const message = `Tem certeza que deseja excluir a inspeção de "${inspection.empresa}"? Essa ação não pode ser desfeita.`;
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(`${title}\n\n${message}`);
+      if (confirmed) {
+        performDelete(inspection.id);
+      }
+    } else {
+      Alert.alert(title, message, [
         { text: 'Cancelar', style: 'cancel' },
         {
           text: 'Excluir',
           style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteInspection(inspection.id);
-              load();
-            } catch (err) {
-              Alert.alert('Não foi possível excluir', getErrorMessage(err));
-            }
-          },
+          onPress: () => performDelete(inspection.id),
         },
-      ]
-    );
+      ]);
+    }
   }
 
   return (
