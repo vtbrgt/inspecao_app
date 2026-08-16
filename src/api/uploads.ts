@@ -1,4 +1,5 @@
 import { api } from '@/api/client';
+import { Platform } from 'react-native';
 
 function guessMimeType(uri: string): string {
   const extension = uri.split('.').pop()?.split('?')[0]?.toLowerCase();
@@ -29,14 +30,26 @@ export async function uploadImages(localUris: string[]): Promise<string[]> {
   if (localUris.length === 0) return [];
 
   const form = new FormData();
-  localUris.forEach((uri, index) => {
+
+  for (let index = 0; index < localUris.length; index++) {
+    const uri = localUris[index];
     const mimeType = guessMimeType(uri);
-    const extension = mimeType.split('/')[1];
-    // O FormData do React Native aceita este formato de arquivo
-    // ({ uri, name, type }) — diferente do FormData do DOM no navegador.
-    // @ts-expect-error — tipagem do FormData é a do DOM, não a do RN.
-    form.append('files', { uri, name: `foto-${index}.${extension}`, type: mimeType });
-  });
+    const extension = mimeType.split('/')[1] || 'jpg';
+    const fileName = `foto-${index}.${extension}`;
+
+    if (Platform.OS === 'web') {
+      // Na Web, converte a URI do blob local em um arquivo File compatível com o FormData do DOM
+      const response = await fetch(uri);
+      const blob = await response.blob();
+      const file = new File([blob], fileName, { type: mimeType });
+
+      form.append('files', file);
+    } else {
+      // No React Native (iOS/Android), mantém a estrutura de objeto nativa
+      // @ts-expect-error — tipagem do FormData é a do DOM, não a do RN.
+      form.append('files', { uri, name: fileName, type: mimeType });
+    }
+  }
 
   const { urls } = await api.postForm<UploadResponse>('/uploads', form);
   return urls;
