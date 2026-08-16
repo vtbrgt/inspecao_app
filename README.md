@@ -4,7 +4,8 @@ Esse projeto foi desenvolvido como parte do desafio técnico proposto para vaga 
 
 ## Deploy
 
-O deploy da API foi feito no Vercel e pode ser acessado na seguinte [URL]()
+O deploy da API foi feito no Vercel e pode ser acessado na seguinte [URL](https://inspecao-app.vercel.app/).
+Pela API estar hospedada num serviço gratuito talvez nos primeiros minutos haja algum erro. Favor tentar novamente.
 
 ## Como executar
 
