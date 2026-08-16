@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { toDisplayUri } from '@/api/client';
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -36,14 +36,19 @@ export function PhotoField({
 
   async function handlePickFromCamera() {
     if (!canAddMore) return;
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(
-        'Permissão necessária',
-        'Autorize o acesso à câmera nas configurações do dispositivo para fotografar o item.'
-      );
-      return;
+    
+    // Na Web, permissões são gerenciadas pelo próprio navegador ao abrir
+    if (Platform.OS !== 'web') {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(
+          'Permissão necessária',
+          'Autorize o acesso à câmera nas configurações do dispositivo para fotografar o item.'
+        );
+        return;
+      }
     }
+
     const result = await ImagePicker.launchCameraAsync(CAMERA_OPTIONS);
     if (!result.canceled && result.assets[0]) {
       onChange([...uris, result.assets[0].uri]);
@@ -52,20 +57,25 @@ export function PhotoField({
 
   async function handlePickFromLibrary() {
     if (!canAddMore) return;
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(
-        'Permissão necessária',
-        'Autorize o acesso às fotos nas configurações do dispositivo para anexar imagens.'
-      );
-      return;
+
+    if (Platform.OS !== 'web') {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(
+          'Permissão necessária',
+          'Autorize o acesso às fotos nas configurações do dispositivo para anexar imagens.'
+        );
+        return;
+      }
     }
+
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 0.6,
       allowsMultipleSelection: true,
       selectionLimit: remainingSlots,
     });
+
     if (!result.canceled && result.assets.length > 0) {
       const newUris = result.assets.slice(0, remainingSlots).map((asset) => asset.uri);
       onChange([...uris, ...newUris]);
@@ -73,11 +83,16 @@ export function PhotoField({
   }
 
   function handleAddPress() {
-    Alert.alert('Anexar imagem', 'Escolha a origem da foto', [
-      { text: 'Câmera', onPress: handlePickFromCamera },
-      { text: 'Galeria', onPress: handlePickFromLibrary },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
+    if (Platform.OS === 'web') {
+      // Na web abre direto o seletor de arquivos do sistema operacional
+      handlePickFromLibrary();
+    } else {
+      Alert.alert('Anexar imagem', 'Escolha a origem da foto', [
+        { text: 'Câmera', onPress: handlePickFromCamera },
+        { text: 'Galeria', onPress: handlePickFromLibrary },
+        { text: 'Cancelar', style: 'cancel' },
+      ]);
+    }
   }
 
   function handleRemove(index: number) {
@@ -181,7 +196,7 @@ const styles = StyleSheet.create({
   thumbRow: {
     gap: spacing.sm,
     paddingRight: spacing.xs,
-    paddingTop: 4
+    paddingTop: 4,
   },
   thumbWrapper: {
     width: THUMB_SIZE,
